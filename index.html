@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Adryns games</title>
+<style>
+  html, body { margin: 0; background: #000; color: #fff; }
+  body { font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
+  * { box-sizing: border-box; }
+
+  /* ====== Top bar (same layout as the Google Site) ====== */
+  .nav {
+    position: sticky; top: 0; z-index: 10; height: 64px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    padding: 0 24px; background: #000; border-bottom: 1px solid #222;
+  }
+  .brand { color: #fff; text-decoration: none; font-weight: 700; font-size: 18px; white-space: nowrap; }
+  .links { display: flex; gap: 22px; overflow-x: auto; scrollbar-width: none; }
+  .links::-webkit-scrollbar { display: none; }
+  .links a { color: #bbb; text-decoration: none; font-weight: 600; font-size: 14px; white-space: nowrap; padding: 6px 0; border-bottom: 2px solid transparent; }
+  .links a:hover { color: #fff; }
+  .links a.on { color: #fff; border-bottom-color: #fff; }
+  @media (max-width: 560px) { .nav { padding: 0 14px; } .brand { font-size: 16px; } .links { gap: 14px; } }
+
+  /* ====== Grid stage (home = full screen, game pages = banner) ====== */
+  .stage { position: relative; overflow: hidden; background: #000; }
+  .stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #home .stage { height: calc(100vh - 64px); }
+  #game .stage { height: clamp(220px, 38vh, 360px); border-bottom: 1px solid #222; }
+
+  .content {
+    position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+    pointer-events: none;                  /* lets you grab the grid behind the title */
+    font-family: 'Arial Black', 'Segoe UI Black', Impact, sans-serif; color: #fff;
+  }
+  #home .content { padding-top: clamp(80px, 7%, 160px); }
+  #game .content { justify-content: center; padding-top: 40px; }
+
+  .title { margin: 0; white-space: nowrap; user-select: none; font-size: clamp(36px, 10vw, 140px); letter-spacing: .02em; }
+  .title .inner {
+    display: inline-block; padding: .1em .3em; min-height: 1.15em;
+    background: #000; border: 2px solid #fff;
+    box-shadow: 0 0 25px rgba(255,255,255,.35), inset 0 0 25px rgba(255,255,255,.15);
+  }
+  .outline { color: transparent; -webkit-text-stroke: 2px #fff; }
+  .solid { display: inline-block; color: #fff; text-shadow: 0 0 10px #fff, 0 0 30px rgba(255,255,255,.6); }
+  .done .solid { animation: glitch 4s infinite; }
+  @keyframes glitch {
+    0%, 88%, 100% { text-shadow: 0 0 10px #fff, 0 0 30px rgba(255,255,255,.6); transform: none; }
+    90% { text-shadow: -4px 0 #888, 4px 0 #444; transform: translateX(3px); }
+    92% { text-shadow: 4px 0 #888, -4px 0 #444; transform: translateX(-3px); }
+    94% { text-shadow: 0 0 10px #fff; transform: none; }
+  }
+  .cursor {
+    display: inline-block; width: .5em; height: .85em; margin-left: .05em;
+    background: #fff; vertical-align: -.08em; box-shadow: 0 0 12px #fff;
+    animation: blink .8s steps(1) infinite;
+  }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  /* ====== Players online counter ====== */
+  .counter {
+    position: absolute; top: 16px; right: 16px; z-index: 2;
+    display: flex; align-items: center; gap: .6em;
+    padding: .45em .8em; background: #000; border: 2px solid #fff;
+    font-family: Consolas, 'Courier New', monospace; font-weight: bold;
+    font-size: clamp(11px, 1.3vw, 15px); letter-spacing: .15em; color: #fff;
+    box-shadow: 0 0 14px rgba(255,255,255,.3), 4px 4px 0 #555;
+    pointer-events: none; user-select: none;
+  }
+  .counter .dot { width: .7em; height: .7em; border-radius: 50%; background: #fff; box-shadow: 0 0 8px #fff; animation: blink 1.2s steps(1) infinite; }
+  .counter .num { display: inline-flex; }
+  .counter .num span { display: inline-block; width: .7em; text-align: center; }
+  .counter .num span.flip { animation: flip .35s ease-out; }
+  @keyframes flip { 0% { transform: translateY(-60%); opacity: 0; } 100% { transform: none; opacity: 1; } }
+
+  /* ====== Game player ====== */
+  .player { padding: 16px 24px 32px; max-width: 1400px; margin: 0 auto; }
+  #game-wrap { position: relative; width: 100%; height: calc(100vh - 160px); min-height: 320px; background: #000; overflow: hidden; border: 1px solid #222; }
+  #game-frame { position: absolute; top: 50%; left: 50%; border: 0; }
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: #aaa; font-size: 16px; line-height: 1.5; }
+  .empty b { color: #fff; }
+  .empty p { margin: 0 0 20px; }
+  .go {
+    display: inline-block; padding: 14px 26px; font-family: 'Arial Black', 'Segoe UI Black', Impact, sans-serif;
+    font-size: clamp(16px, 2.2vw, 22px); color: #fff; text-decoration: none;
+    background: #000; border: 2px solid #fff;
+    box-shadow: 0 0 18px rgba(255,255,255,.35), 5px 5px 0 #555; transition: background .15s, color .15s;
+  }
+  .go:hover, .go:focus-visible { background: #fff; color: #000; outline: none; }
+  #menu { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+  #menu button {
+    padding: 9px 16px; font: 700 14px 'Segoe UI', Roboto, Arial, sans-serif; cursor: pointer;
+    background: #000; color: #fff; border: 2px solid #fff; box-shadow: 3px 3px 0 #555;
+  }
+  #menu button:hover { background: #222; }
+  #menu button.on { background: #fff; color: #000; }
+  .under { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+  #official { margin: 0; color: #aaa; font-size: 14px; }
+  #official a { color: #fff; font-weight: 700; }
+  #fs-btn {
+    padding: 10px 20px; font-size: 15px; font-weight: 700;
+    border: 2px solid #fff; border-radius: 0; background: #000; color: #fff; cursor: pointer;
+    box-shadow: 4px 4px 0 #555;
+  }
+  #fs-btn:hover { background: #fff; color: #000; }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <a class="brand" href="#home">Adryns games</a>
+  <div class="links" id="links"></div>
+</nav>
+
+<section id="home">
+  <div class="stage">
+    <canvas></canvas>
+    <div class="content">
+      <h1 class="title"><span class="inner"><span class="outline"></span><span class="solid"></span><span class="cursor"></span></span></h1>
+    </div>
+  </div>
+</section>
+
+<section id="game" hidden>
+  <div class="stage">
+    <canvas></canvas>
+    <div class="counter"><span class="dot"></span><span>PLAYERS ONLINE</span><span class="num"></span></div>
+    <div class="content">
+      <h1 class="title"><span class="inner"><span class="outline"></span><span class="solid"></span><span class="cursor"></span></span></h1>
+    </div>
+  </div>
+  <div class="player">
+    <div id="menu" hidden></div>
+    <div id="game-wrap">
+      <iframe id="game-frame" scrolling="no" allowfullscreen allow="autoplay; fullscreen; gamepad"></iframe>
+      <div class="empty" id="empty" hidden></div>
+    </div>
+    <div class="under">
+      <button id="fs-btn" type="button">⛶ Fullscreen</button>
+      <p id="official" hidden></p>
+    </div>
+  </div>
+</section>
+
+<script>
+// ====== YOUR GAMES ======
+// One line per game: the page name, the game's embed link, and its width and height.
+// Each page is one link in the top bar.
+// "games" = the games that play right on that page (official y8.com embed links, with their width and height).
+//           More than one game puts a row of buttons above the player.
+// "link"  = the original game's official page. With no games, the page shows a big button to it;
+//           with games, a small "Looking for the original?" link under the player.
+var PAGES = [
+  { id: "slope", name: "Slope", games: [
+    { name: "Slope",             url: "https://y8.com/embed/slope",             w: 960, h: 641 },
+    { name: "Slope Multiplayer", url: "https://y8.com/embed/slope_multiplayer", w: 900, h: 506 },
+  ]},
+  { id: "motox3m", name: "MotoX3M", games: [
+    { name: "Moto X3M 3", url: "https://y8.com/embed/moto_x3m_3", w: 800, h: 600 },
+    { name: "Moto X3M 2", url: "https://y8.com/embed/moto_x3m_2", w: 900, h: 600 },
+  ]},
+  { id: "racing", name: "Racing", games: [
+    { name: "Devrim Racing 3D",         url: "https://y8.com/embed/devrim_racing_3d",         w: 960, h: 630 },
+    { name: "Pixel Racing 3D",          url: "https://y8.com/embed/pixel_racing_3d",          w: 800, h: 518 },
+    { name: "Desert Storm Racing",      url: "https://y8.com/embed/desert_storm_racing",      w: 800, h: 656 },
+    { name: "Car Wreck",                url: "https://y8.com/embed/car_wreck",                w: 800, h: 640 },
+    { name: "Impossible Bike Stunt 3D", url: "https://y8.com/embed/impossible_bike_stunt_3d", w: 960, h: 656 },
+    { name: "Y8 Racing Thunder",        url: "https://y8.com/embed/y8_racing_thunder",        w: 800, h: 643 },
+    { name: "Speed Racing",             url: "https://y8.com/embed/speed_racing",             w: 960, h: 656 },
+    { name: "Hybrids Racing",           url: "https://y8.com/embed/hybrids_racing",           w: 960, h: 640 },
+    { name: "Horse Racing",             url: "https://y8.com/embed/horse_racing",             w: 900, h: 600 },
+    { name: "Coach Bus Simulator",      url: "https://y8.com/embed/coach_bus_simulator",      w: 960, h: 540 },
+  ]},
+  { id: "action", name: "Action", games: [
+    { name: "Zombie Reborn",             url: "https://y8.com/embed/zombie_reborn",                       w: 960,  h: 613 },
+    { name: "Masked Shooters",           url: "https://y8.com/embed/masked_shooters_multiplayer_edition", w: 960,  h: 660 },
+    { name: "Tanks Battleground",        url: "https://y8.com/embed/tanks_battleground",                  w: 960,  h: 630 },
+    { name: "Battle Tank",               url: "https://y8.com/embed/battle_tank",                         w: 960,  h: 630 },
+    { name: "Gods of Arena: Battles",    url: "https://y8.com/embed/gods_of_arena_battles",               w: 1024, h: 600 },
+    { name: "Sniper Clash 3D",           url: "https://y8.com/embed/sniper_clash_3d",                     w: 800,  h: 450 },
+    { name: "Zombie Farsh",              url: "https://y8.com/embed/zombie_farsh",                        w: 960,  h: 640 },
+    { name: "Ninja Adventure",           url: "https://y8.com/embed/ninja_adventure",                     w: 890,  h: 500 },
+    { name: "Boxing Physics",            url: "https://y8.com/embed/boxing_physics",                      w: 880,  h: 580 },
+  ]},
+  { id: "sports", name: "Sports", games: [
+    { name: "ER Soccer",             url: "https://y8.com/embed/er_soccer",             w: 800, h: 600 },
+    { name: "Football Legends 2016", url: "https://y8.com/embed/football_legends_2016", w: 800, h: 480 },
+    { name: "Hockey Shootout",       url: "https://y8.com/embed/hockey_shootout",       w: 800, h: 593 },
+    { name: "Penty",                 url: "https://y8.com/embed/penty",                 w: 499, h: 887 },
+  ]},
+  { id: "arcade", name: "Arcade", games: [
+    { name: "Death Run 3D",           url: "https://y8.com/embed/death_run_3d",           w: 900,  h: 670 },
+    { name: "Snow Crush",             url: "https://y8.com/embed/snow_crush",             w: 960,  h: 620 },
+    { name: "Animation vs Minecraft", url: "https://y8.com/embed/animation_vs_minecraft", w: 800,  h: 450 },
+    { name: "Stickman Boost! 2",      url: "https://y8.com/embed/stickman_boost_2",       w: 960,  h: 540 },
+    { name: "Viking Escape",          url: "https://y8.com/embed/viking_escape",          w: 960,  h: 540 },
+    { name: "Helicopter Adventure",   url: "https://y8.com/embed/helicopter_adventure",   w: 960,  h: 630 },
+    { name: "Dino Jump",              url: "https://y8.com/embed/dino_jump",              w: 1038, h: 593 },
+    { name: "Dragon Evolution",       url: "https://y8.com/embed/dragon_evolution",       w: 467,  h: 701 },
+    { name: "Space Transport",        url: "https://y8.com/embed/space_transport",        w: 450,  h: 800 },
+  ]},
+  { id: "puzzle", name: "Puzzle", games: [
+    { name: "Golf Puzzle",    url: "https://y8.com/embed/golf_puzzle",    w: 800, h: 600 },
+    { name: "2048 Solitaire", url: "https://y8.com/embed/2048_solitaire", w: 499, h: 878 },
+    { name: "Space Match-3",  url: "https://y8.com/embed/space_match-3",  w: 450, h: 725 },
+  ]},
+];
+
+// Set to true to stretch games to fill every edge (they may look a bit squished)
+var STRETCH = false;
+
+// ====== GRID SETTINGS ======
+const SIZE    = 90;       // size of each square
+const LINE    = '#ffffff';
+const MOVE    = 40;       // how far the grid slides with the cursor
+const PULL    = 1.6;      // how many squares around a grabbed corner stretch with it
+const BOUNCE  = 0.82;     // 0.7 = settles fast, 0.9 = wobbly snap-back
+const TYPE_SPEED = 130;   // milliseconds per letter
+const SCRAMBLE_MIN = 8;   // shortest wait between scrambles (seconds)
+const SCRAMBLE_MAX = 18;  // longest wait between scrambles (seconds)
+const DEPTH = 14;         // how thick the title block looks
+// Players online counter: just for looks, it does NOT count real visitors
+const PLAYERS_MIN = 30;
+const PLAYERS_MAX = 90;
+// ===========================
+
+const SYMBOLS = '!<>-_\\/[]{}=+*^?#@$%&01';
+const GLOW = '0 0 25px rgba(255,255,255,.35), inset 0 0 25px rgba(255,255,255,.15)';
+
+function makeGrid(section, fit) {
+  const stage = section.querySelector('.stage');
+  const c = stage.querySelector('canvas');
+  const ctx = c.getContext('2d');
+  const titleBox = section.querySelector('.title');
+  const title = titleBox.querySelector('.inner');
+  const outlineEl = title.querySelector('.outline');
+  const solidEl = title.querySelector('.solid');
+  let W = 0, H = 0, cols, rows, pts = [];
+  let t1 = '', t2 = '', full = '', typed = 0, typeTimer = 0, scrambleTimer = 0, scrambling = false, gen = 0;
+  let tx = 0, ty = 0, ox = 0, oy = 0, grab = null, pullX = 0, pullY = 0, lastShadow = '', running = false;
+
+  function build() {
+    const r = stage.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    c.width = W * dpr; c.height = H * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cols = Math.ceil(W / SIZE) + 3;
+    rows = Math.ceil(H / SIZE) + 3;
+    pts = [];
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++)
+      pts.push({ hx: (i - 1) * SIZE, hy: (j - 1) * SIZE, dx: 0, dy: 0, vx: 0, vy: 0 });
+    if (fit) {
+      const len = full.length + 1;
+      titleBox.style.fontSize = Math.min(110, (W * 0.8) / (len * 0.8), H * 0.32) + 'px';
+    }
+  }
+
+  function setTitle(a, b) {
+    gen++; clearTimeout(typeTimer); clearTimeout(scrambleTimer); scrambling = false;
+    t1 = a; t2 = b; full = a + b; typed = 0;
+    outlineEl.textContent = ''; solidEl.textContent = ''; title.style.minWidth = '';
+    titleBox.classList.remove('done');
+    build();
+    const my = gen;
+    typeTimer = setTimeout(function typeNext() {
+      if (my !== gen) return;
+      typed++;
+      outlineEl.textContent = full.slice(0, Math.min(typed, t1.length));
+      solidEl.textContent = typed > t1.length ? full.slice(t1.length, typed) : '';
+      if (typed < full.length) { typeTimer = setTimeout(typeNext, TYPE_SPEED + Math.random() * 60); return; }
+      titleBox.classList.add('done');
+      scheduleScramble(my);
+    }, 500);
+  }
+
+  function scheduleScramble(my) {
+    const wait = SCRAMBLE_MIN + Math.random() * (SCRAMBLE_MAX - SCRAMBLE_MIN);
+    scrambleTimer = setTimeout(() => scramble(my), wait * 1000);
+  }
+  function scramble(my) {
+    if (scrambling || my !== gen) return;
+    scrambling = true;
+    title.style.minWidth = title.getBoundingClientRect().width + 'px';
+    let step = 0;
+    const timer = setInterval(() => {
+      if (my !== gen) { clearInterval(timer); return; }
+      step++;
+      let out = '';
+      for (let i = 0; i < full.length; i++)
+        out += step > 6 + i * 1.4 ? full[i] : SYMBOLS[Math.floor(Math.random() * SYMBOLS.length)];
+      outlineEl.textContent = out.slice(0, t1.length);
+      solidEl.textContent = out.slice(t1.length);
+      if (step >= 22) {
+        clearInterval(timer);
+        outlineEl.textContent = t1; solidEl.textContent = t2;
+        title.style.minWidth = ''; scrambling = false;
+        scheduleScramble(my);
+      }
+    }, 55);
+  }
+
+  function depthShadow(dx, dy) {
+    const layers = [];
+    for (let k = 1; k <= DEPTH; k++) {
+      const shade = Math.round(170 - (k / DEPTH) * 145);
+      layers.push(`${(dx * k).toFixed(1)}px ${(dy * k).toFixed(1)}px 0 rgb(${shade},${shade},${shade})`);
+    }
+    return layers.join(', ') + ', ' + GLOW;
+  }
+
+  function local(e) { const r = c.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  function nearestCorner(px, py) {
+    let best = null, bestD = SIZE * 0.45;
+    for (const p of pts) {
+      const d = Math.hypot(p.hx + ox + p.dx - px, p.hy + oy + p.dy - py);
+      if (d < bestD) { bestD = d; best = p; }
+    }
+    return best;
+  }
+  c.addEventListener('pointerdown', e => {
+    const m = local(e);
+    grab = nearestCorner(m.x, m.y);
+    if (grab) {
+      c.setPointerCapture(e.pointerId);
+      c.style.cursor = 'grabbing';
+      pullX = m.x - (grab.hx + ox); pullY = m.y - (grab.hy + oy);
+    }
+  });
+  c.addEventListener('pointermove', e => {
+    const m = local(e);
+    tx = (m.x / W - 0.5) * MOVE; ty = (m.y / H - 0.5) * MOVE;
+    if (grab) { pullX = m.x - (grab.hx + ox); pullY = m.y - (grab.hy + oy); }
+    else c.style.cursor = nearestCorner(m.x, m.y) ? 'grab' : 'default';
+  });
+  function release() { grab = null; c.style.cursor = 'default'; }
+  c.addEventListener('pointerup', release);
+  c.addEventListener('pointercancel', release);
+  c.addEventListener('pointerleave', () => { if (!grab) tx = ty = 0; });
+  addEventListener('resize', build);
+
+  function frame() {
+    if (!running) return;
+    ox += (tx - ox) * 0.1; oy += (ty - oy) * 0.1;
+    const R = SIZE * PULL;
+    for (const p of pts) {
+      let gx = 0, gy = 0;
+      if (grab) {
+        const d2 = (p.hx - grab.hx) ** 2 + (p.hy - grab.hy) ** 2;
+        const f = Math.exp(-d2 / (2 * R * R));
+        gx = pullX * f; gy = pullY * f;
+      }
+      if (p === grab) { p.dx = gx; p.dy = gy; p.vx = p.vy = 0; continue; }
+      p.vx = (p.vx + (gx - p.dx) * 0.2) * BOUNCE;
+      p.vy = (p.vy + (gy - p.dy) * 0.2) * BOUNCE;
+      p.dx += p.vx; p.dy += p.vy;
+    }
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = LINE; ctx.lineWidth = 1; ctx.beginPath();
+    const X = p => Math.round(p.hx + ox + p.dx) + 0.5;
+    const Y = p => Math.round(p.hy + oy + p.dy) + 0.5;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const p = pts[j * cols + i]; i ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p));
+    }
+    for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+      const p = pts[j * cols + i]; j ? ctx.lineTo(X(p), Y(p)) : ctx.moveTo(X(p), Y(p));
+    }
+    ctx.stroke();
+    title.style.transform = `perspective(600px) rotateY(${ox * 0.5}deg) rotateX(${-oy * 0.5}deg)`;
+    const ddx = Math.max(-1.2, Math.min(1.2, 0.45 - ox * 0.04));
+    const ddy = Math.max(-1.2, Math.min(1.2, 0.65 - oy * 0.04));
+    const shadow = depthShadow(ddx, ddy);
+    if (shadow !== lastShadow) { title.style.boxShadow = shadow; lastShadow = shadow; }
+    requestAnimationFrame(frame);
+  }
+
+  return {
+    show(a, b) { setTitle(a, b); if (!running) { running = true; requestAnimationFrame(frame); } },
+    hide() { running = false; gen++; clearTimeout(typeTimer); clearTimeout(scrambleTimer); }
+  };
+}
+
+const homeSec = document.getElementById('home');
+const gameSec = document.getElementById('game');
+const homeGrid = makeGrid(homeSec, false);
+const bannerGrid = makeGrid(gameSec, true);
+
+// ---- players online counter (decoration only) ----
+const numEl = document.querySelector('.counter .num');
+let players = Math.round(PLAYERS_MIN + Math.random() * (PLAYERS_MAX - PLAYERS_MIN));
+let shown = '';
+function showPlayers() {
+  const s = String(players).padStart(4, '0');
+  numEl.innerHTML = [...s].map((d, i) => `<span class="${shown && shown[i] !== d ? 'flip' : ''}">${d}</span>`).join('');
+  shown = s;
+}
+(function tickPlayers() {
+  const change = Math.ceil(Math.random() * 3) * (Math.random() < 0.5 ? -1 : 1);
+  players = Math.min(PLAYERS_MAX, Math.max(PLAYERS_MIN, players + change));
+  showPlayers();
+  setTimeout(tickPlayers, 2000 + Math.random() * 4000);
+})();
+
+// ---- nav ----
+const links = document.getElementById('links');
+links.innerHTML = '<a href="#home" data-id="home">Home</a>' +
+  PAGES.map(g => `<a href="#${g.id}" data-id="${g.id}">${g.name}</a>`).join('');
+
+// ---- game player ----
+const frameEl = document.getElementById('game-frame');
+const wrap = document.getElementById('game-wrap');
+const empty = document.getElementById('empty');
+const menu = document.getElementById('menu');
+const official = document.getElementById('official');
+let current = null;
+
+function loadGame(page, i) {
+  current = page.games[i];
+  frameEl.hidden = false; empty.hidden = true;
+  if (frameEl.getAttribute('src') !== current.url) frameEl.src = current.url;
+  menu.querySelectorAll('button').forEach((b, j) => b.classList.toggle('on', j === i));
+  fit();
+}
+
+function fit() {
+  if (!current || !current.url) return;
+  const sx = wrap.clientWidth / current.w, sy = wrap.clientHeight / current.h;
+  const k = STRETCH ? sx + ',' + sy : Math.min(sx, sy);
+  frameEl.style.width = current.w + 'px';
+  frameEl.style.height = current.h + 'px';
+  frameEl.style.transform = `translate(-50%,-50%) scale(${k})`;
+}
+addEventListener('resize', fit);
+document.addEventListener('fullscreenchange', fit);
+
+document.getElementById('fs-btn').addEventListener('click', () => {
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
+});
+
+// ---- pages ----
+function route() {
+  const id = location.hash.slice(1) || 'home';
+  const g = PAGES.find(x => x.id === id);
+  document.querySelectorAll('#links a').forEach(a => a.classList.toggle('on', a.dataset.id === (g ? g.id : 'home')));
+  if (!g) {
+    gameSec.hidden = true; homeSec.hidden = false;
+    bannerGrid.hide(); frameEl.removeAttribute('src'); current = null;
+    homeGrid.show('adryns', 'Games');
+    document.title = 'Adryns games';
+    return;
+  }
+  homeSec.hidden = true; gameSec.hidden = false;
+  homeGrid.hide();
+  bannerGrid.show('play', g.name.replace(/\s+/g, ''));
+  document.title = g.name + ' - Adryns games';
+  const list = g.games || [];
+  // game buttons (only when the page has more than one game)
+  menu.innerHTML = list.length > 1 ? list.map((x, i) => `<button type="button" data-i="${i}">${x.name}</button>`).join('') : '';
+  menu.hidden = list.length < 2;
+  menu.onclick = e => { const b = e.target.closest('button'); if (b) loadGame(g, +b.dataset.i); };
+  // link to the original game's official page
+  official.hidden = !(g.link && list.length);
+  if (g.link) official.innerHTML = `Looking for the original? <a href="${g.link}" target="_blank" rel="noopener">Play ${g.linkName || g.name} on ${g.site} ↗</a>`;
+
+  if (list.length) {
+    loadGame(g, 0);
+  } else {
+    current = null;
+    frameEl.removeAttribute('src'); frameEl.hidden = true; empty.hidden = false;
+    empty.innerHTML = g.link
+      ? `<div><p>${g.note || `Play <b>${g.name}</b> on its official site.`}</p>
+           <a class="go" href="${g.link}" target="_blank" rel="noopener">Play ${g.name} on ${g.site} ↗</a></div>`
+      : `<div><b>${g.name}</b> is coming soon.</div>`;
+  }
+  document.getElementById('fs-btn').hidden = !list.length;
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>
